@@ -1,0 +1,100 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  admin
+  user
+}
+
+enum UserStatus {
+  active
+  disabled
+}
+
+enum TranslationSessionStatus {
+  created
+  connecting
+  active
+  ended
+  failed
+}
+
+enum TranslationEndReason {
+  user_stopped
+  time_limit_reached
+  connection_failed
+  permission_denied
+  server_error
+  admin_stopped
+}
+
+model User {
+  id           String     @id @default(cuid())
+  name         String
+  email        String     @unique
+  passwordHash String     @map("password_hash")
+  role         UserRole   @default(user)
+  status       UserStatus @default(active)
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+  lastLoginAt  DateTime?  @map("last_login_at")
+
+  translationSessions TranslationSession[]
+
+  @@map("users")
+}
+
+model AppSettings {
+  id                         String   @id @default("default")
+  openaiApiKeyEncrypted      String?  @map("openai_api_key_encrypted")
+  defaultSourceLanguage      String   @default("auto") @map("default_source_language")
+  defaultTargetLanguage      String   @default("es") @map("default_target_language")
+  allowedTargetLanguages     String[] @default(["es", "fr", "de", "it", "pt", "ja", "ko", "zh"]) @map("allowed_target_languages")
+  allowUserLanguageSelection Boolean  @default(true) @map("allow_user_language_selection")
+  maxActiveMinutesPerSession Int      @default(20) @map("max_active_minutes_per_session")
+  allowOriginalAudioLocally  Boolean  @default(false) @map("allow_original_audio_locally")
+  showDebugToAdmin           Boolean  @default(false) @map("show_debug_to_admin")
+  defaultOutputMode          String   @default("voice") @map("default_output_mode")
+  allowedOutputModes         String[] @default(["voice", "text"]) @map("allowed_output_modes")
+  createdAt                  DateTime @default(now()) @map("created_at")
+  updatedAt                  DateTime @updatedAt @map("updated_at")
+
+  @@map("app_settings")
+}
+
+model TranslationSession {
+  id              String                   @id @default(cuid())
+  userId          String                   @map("user_id")
+  sourceLanguage  String                   @default("auto") @map("source_language")
+  targetLanguage  String                   @map("target_language")
+  startedAt       DateTime?                @map("started_at")
+  endedAt         DateTime?                @map("ended_at")
+  lastHeartbeatAt DateTime?                @map("last_heartbeat_at")
+  durationSeconds Int                      @default(0) @map("duration_seconds")
+  status          TranslationSessionStatus @default(created)
+  endReason       TranslationEndReason?    @map("end_reason")
+  openaiModel        String                   @default("gpt-realtime-translate") @map("openai_model")
+  outputMode         String                   @default("voice") @map("output_mode")
+  transcriptionModel String?                  @map("transcription_model")
+  transcriptEnabled  Boolean                  @default(false) @map("transcript_enabled")
+  clientIp           String?                  @map("client_ip")
+  clientCountry   String?                  @map("client_country")
+  clientCity      String?                  @map("client_city")
+  connectedAt     DateTime?                @map("connected_at")
+  adminStoppedAt  DateTime?                @map("admin_stopped_at")
+  createdAt       DateTime                 @default(now()) @map("created_at")
+  updatedAt       DateTime                 @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([status, lastHeartbeatAt])
+  @@map("translation_sessions")
+}
